@@ -1,9 +1,10 @@
 {
   "name": "balance-2-1-watchface",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
-  "description": "Balance 2.1 watch face with editable edge complications, height lines, main and accent colours, and Time or Full AOD",
+  "description": "Balance 2.1 watch face with configurable edge complications, main and accent colours, Balance Timer countdown and Time or Full AOD",
   "scripts": {
+    "generate": "node scripts/balance21-timer-runtime.cjs",
     "artwork": "node scripts/artwork.cjs && node scripts/build-resolution-assets.cjs",
     "assets:res": "node scripts/build-resolution-assets.cjs",
     "build": "node -r ./scripts/compact-tga.cjs ./scripts/zeus.cjs build",

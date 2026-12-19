@@ -1,5 +1,111 @@
+// Modern API bridge (API 2.0+): maps @zos modules onto the hmUI/hmSensor/hmSetting/hmApp/hmFS/timer
+// globals used by the renderer. Optional modules (share-storage, fs, world clock, device info)
+// degrade gracefully on older firmware; app shortcuts only launch when the target app is installed.
+function __zosModule(name) { try { return __$$R$$__(name) } catch (_) { return null } }
+const modernUI = __zosModule('@zos/ui')
+const modernSensors = __zosModule('@zos/sensor') || {}
+const modernApp = __zosModule('@zos/app') || {}
+const modernRouter = __zosModule('@zos/router') || {}
+const modernFS = __zosModule('@zos/fs') || {}
+const modernDevice = __zosModule('@zos/device') || {}
+const sharedAPI = __zosModule('@zos/share-storage')
+const hmUI = modernUI || {}
+const SCENE_WATCHFACE = modernApp.SCENE_WATCHFACE !== undefined ? modernApp.SCENE_WATCHFACE : 1
+const SCENE_AOD = modernApp.SCENE_AOD !== undefined ? modernApp.SCENE_AOD : 2
+const hmSetting = {
+  getScreenType: () => { try { return modernApp.getScene() } catch (_) { return SCENE_WATCHFACE } },
+  screen_type: { WATCHFACE: SCENE_WATCHFACE, AOD: SCENE_AOD },
+  getDeviceInfo: () => { try { const i = modernDevice.getDeviceInfo(); return i && i.width > 0 ? i : { width: 480, height: 480, screenShape: 1 } } catch (_) { return { width: 480, height: 480, screenShape: 1 } } }
+}
+const hmApp = {
+  startApp: function (p) {
+    try {
+      if (p.name) {
+        if (typeof modernRouter.getAppIdByName !== 'function') return false
+        if (modernRouter.getAppIdByName(p.name) !== p.appid) return false
+      }
+      modernRouter.launchApp({ appId: p.appid, url: p.url, native: false })
+      return true
+    } catch (_) { return false }
+  }
+}
+const hmFS = {
+  O_RDONLY: modernFS.O_RDONLY, O_WRONLY: modernFS.O_WRONLY, O_CREAT: modernFS.O_CREAT, O_TRUNC: modernFS.O_TRUNC,
+  open: (path, flag) => modernFS.openSync({ path, flag }), close: fd => modernFS.closeSync({ fd }),
+  read: (fd, buffer, offset, length) => modernFS.readSync({ fd, buffer, options: { offset, length } }),
+  write: (fd, buffer, offset, length) => modernFS.writeSync({ fd, buffer, options: { offset, length } })
+}
+const hmSensor = {
+  id: { TIME: 'TIME', BATTERY: 'BATTERY', STEP: 'STEP', DISTANCE: 'DISTANCE', HEART: 'HEART', WEATHER: 'WEATHER', WORLD_CLOCK: 'WORLD_CLOCK', CALORIE: 'CALORIE' },
+  event: { CHANGE: 'CHANGE', LAST: 'LAST', MINUTEEND: 'MINUTE' },
+  createSensor(name) {
+    const types = { TIME: 'Time', BATTERY: 'Battery', STEP: 'Step', DISTANCE: 'Distance', HEART: 'HeartRate', WEATHER: 'Weather', WORLD_CLOCK: 'WorldClock', CALORIE: 'Calorie' }
+    let native
+    try { native = new modernSensors[types[name]]() } catch (error) {
+      // WorldClock and some sensors are unavailable on older firmware; renderers carry fallbacks.
+      if (name === 'WORLD_CLOCK') return { init() {}, uninit() {}, event: { CHANGE: 'CHANGE', LAST: 'LAST', MINUTEEND: 'MINUTE' }, getWorldClockCountInfo() { return 0 }, getWorldClockInfo() { return null } }
+      throw error
+    }
+    let minuteCallback = null, minuteRegistered = false
+    const sensor = {
+      event: { CHANGE: 'CHANGE', LAST: 'LAST', MINUTEEND: 'MINUTE' },
+      addEventListener(event, callback) {
+        if (event === 'MINUTE') {
+          minuteCallback = callback
+          if (!minuteRegistered && typeof native.onPerMinute === 'function') { native.onPerMinute(() => { if (minuteCallback) minuteCallback() }); minuteRegistered = true }
+        } else {
+          const method = event === 'LAST' ? 'onLastChange' : 'onChange'
+          if (typeof native[method] === 'function') native[method](callback)
+        }
+      },
+      removeEventListener(event, callback) {
+        if (event === 'MINUTE') minuteCallback = null
+        else {
+          const method = event === 'LAST' ? 'offLastChange' : 'offChange'
+          if (typeof native[method] === 'function') native[method](callback)
+        }
+      }
+    }
+    if (name === 'TIME') {
+      const getters = { hour: 'getHours', minute: 'getMinutes', week: 'getDay', day: 'getDate', month: 'getMonth', utc: 'getTime' }
+      Object.keys(getters).forEach(key => Object.defineProperty(sensor, key, { get: () => native[getters[key]]() }))
+    } else if (name === 'HEART') Object.defineProperty(sensor, 'last', { get: () => native.getLast() })
+    else if (name === 'WEATHER') sensor.getForecastWeather = () => typeof native.getForecastWeather === 'function' ? native.getForecastWeather() : native.getForecast()
+    else if (name === 'WORLD_CLOCK') { sensor.init = () => {}; sensor.uninit = () => {}; sensor.getWorldClockCountInfo = () => typeof native.getCount === 'function' ? native.getCount() : 1; sensor.getWorldClockInfo = i => native.getInfo(i) }
+    else Object.defineProperty(sensor, 'current', { get: () => native.getCurrent() })
+    return sensor
+  }
+}
+const timer = { createTimer: (_, repeat, callback) => setInterval(callback, repeat), stopTimer: id => clearInterval(id) }
+
+// Companion app IDs. Balance Timer publishes its countdown in shared storage scope 'balance21-timer'
+// and in timer-state.json (API 3.0+ share-storage; unavailable firmware shows the world clock only).
+const TIMER_APP_ID = 1139772
+const HEALTH_APP_ID = 1139582
+let timerStorage = null, timerFiles = null
+if (sharedAPI) try { timerStorage = new sharedAPI.TypedStorage(TIMER_APP_ID, 'balance21-timer'); timerFiles = new sharedAPI.FileSystem(TIMER_APP_ID) } catch (_) {}
+let lastTimerRaw = '', lastTimerState = null
+function readSharedTimer(fromFile = false) {
+  // The app can only change its state while it is open. Capture its durable
+  // state on entry/normal refresh; countdown ticks only need the cached deadline.
+  if (!fromFile) return lastTimerState
+  let raw = ''
+  // A shared-storage reader may still hold the previous running value after
+  // Stop/Done. The JSON file written by the app is authoritative on resume.
+  try { if (timerFiles) raw = timerFiles.readFileSync({ path: 'timer-state.json', options: { encoding: 'utf8' } }) } catch (_) {}
+  if (!raw) try { if (timerStorage) raw = timerStorage.getString('timer', '') } catch (_) {}
+  if (raw !== lastTimerRaw) {
+    lastTimerRaw = raw; lastTimerState = null
+    try { const s = JSON.parse(raw); if (s.version === 1 && s.state === 'running' && Number.isFinite(s.endMs) && Number.isInteger(s.durationSeconds) && s.durationSeconds > 0 && s.durationSeconds <= 86399 && typeof s.token === 'string') lastTimerState = s } catch (_) {}
+  }
+  return lastTimerState
+}
+function timerRemaining(state) { return state ? Math.max(0, Math.ceil((state.endMs - Date.now()) / 1000)) : 0 }
+
+
 // Balance 2.1: layered 480-design artwork with native 466/454 scaling, configurable edge
-// complications (six independent field slots), height lines, main/accent colours, Time/Full AOD.
+// complications (six independent field slots), height lines, main/accent colours, Time/Full AOD,
+// Balance Timer countdown in any World time slot and Health Overview shortcut on the heart area.
 const DESIGN = {"chars":" 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ.:%-","rimWidths":[6.79443359375,13.95947265625,8.412744140625,13.07001953125,13.378857421875,14.391845703125,13.774169921875,12.983544921875,12.736474609375,14.231250000000001,12.983544921875,16.38076171875,16.33134765625,15.651904296875001,16.603125000000002,15.120703125,14.144775390625,16.356054687500002,17.17138671875,6.9673828125,12.785888671875,16.232519531250002,14.50302734375,19.7162109375,17.714941406250002,16.33134765625,15.750732421875,16.62783203125,16.491943359375,15.577783203125,12.18056640625,16.57841796875,14.848925781250001,21.420996093750002,14.354785156250001,12.72412109375,13.76181640625,5.73203125,5.73203125,17.381396484375,12.131152343750001],"numberWidths":[16,8,16,16,18,16,16,16,16,16],"time":[{"x":0,"y":201,"w":84,"h":82},{"x":11.68,"y":201,"w":87,"h":84},{"x":0,"y":201,"w":84,"h":82},{"x":0,"y":201,"w":84,"h":82},{"x":0,"y":201,"w":84,"h":82},{"x":0,"y":201,"w":84,"h":82},{"x":0,"y":201,"w":84,"h":82},{"x":0,"y":201,"w":84,"h":82},{"x":0,"y":201,"w":84,"h":82},{"x":0.37,"y":200,"w":83,"h":87}],"weatherCrop":{"x":126,"y":80,"w":228,"h":65},"minusWidth":13,"degreeWidth":9} // GENERATED_DESIGN
 // Index 0 is the original face colour; 1-20 use the shared Neo palette.
 const COLOURS = [['Original blue','8ec5dd'],['Teal','217785'],['Turquoise','2cbfae'],['Mint','5acb99'],['Green','50b65b'],['Lime','96bd3f'],['Yellow','e5cc43'],['Gold','e5a43c'],['Orange','ff6b2c'],['Coral','ef6351'],['Red','e84444'],['Crimson','cb3b60'],['Rose','df548d'],['Pink','e375bb'],['Magenta','cb4cc7'],['Purple','9d60d7'],['Violet','785ed7'],['Indigo','5b6dd6'],['Blue','438edb'],['Sky','4fb7df'],['Cyan','39c7d4']]
@@ -43,6 +149,8 @@ const font=prefix=>Array.from({length:10},(_,i)=>prefix+i+'.png')
 const polar=(r,a)=>({x:240+r*Math.sin(a*Math.PI/180),y:240-r*Math.cos(a*Math.PI/180)})
 const clamp=v=>Math.max(0,Math.min(1,v))
 const WEEK=['MON','TUE','WED','THU','FRI','SAT','SUN'],MONTH=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC']
+// Transparent tap zones over the six rim slots (480-space boxes aligned to each field arc).
+const TIMER_ZONE_BOXES = [[160,0,160,64],[376,60,104,150],[360,270,120,150],[150,404,180,76],[0,270,120,150],[0,60,104,150]]
 function temperatureValue(value){
   if(typeof value==='number')return isFinite(value)&&value>=-100&&value<=150?value:null
   if(typeof value!=='string'||!/^\s*-?\d{1,3}(?:[°uCF])?\s*$/.test(value))return null
@@ -103,20 +211,27 @@ WatchFace({
   createWidget(hmUI.widget.FILL_RECT,{x:0,y:0,w:480,h:480,color:0,show_level:A})
   const fields=Array.from({length:6},()=>[])
   const lastSlotText=new Map()
+  // Balance Timer countdown state (shared storage is read on normal refresh/resume only).
+  let countdownPoll=null,countdownTemplate='00:00',worldTimerOn=false
+  function stopCountdownPoll(){ if(countdownPoll!==null){const old=countdownPoll;countdownPoll=null;try{timer.stopTimer(old)}catch(_){}} }
   function hideRim(target){target.forEach(slot=>slot.forEach(w=>set(w,hmUI.prop.VISIBLE,false)))}
   function rim(slot,parts,isAod=false){
-    const slotKey=(isAod?'aod':'normal')+slot,key=JSON.stringify(parts)+(isAod?'':':'+mainColour)
+    const timed=!isAod&&parts.length>0&&parts[0][0]==='TMR '
+    const slotKey=(isAod?'aod':'normal')+slot,key=JSON.stringify(parts)+(isAod?'':':'+mainColour)+(timed?':'+countdownTemplate:'')
     if(lastSlotText.get(slotKey)===key)return
     lastSlotText.set(slotKey,key)
     const list=parts.reduce((all,p)=>all.concat(p[0].split('').map(c=>({c,color:p[1]}))),[]).slice(0,18)
     if(!isAod)snapshotFields[slot]=list.map(c=>c.c).join('')
     const target=isAod?aodFields:fields
-    const total=list.reduce((n,c)=>n+DESIGN.rimWidths[Math.max(0,DESIGN.chars.indexOf(c.c))],0)+2.35*Math.max(0,list.length-1)
+    // Equal digit advances within an active countdown keep the TMR prefix anchored.
+    const advance=c=>timed&&/^[0-9]$/.test(c)?Math.max(...DESIGN.rimWidths.slice(1,11)):DESIGN.rimWidths[Math.max(0,DESIGN.chars.indexOf(c))]
+    const reserved=timed?('TMR '+countdownTemplate).split('').map(c=>({c})):list
+    const total=reserved.reduce((n,c)=>n+advance(c.c),0)+2.35*Math.max(0,reserved.length-1)
     let cursor=-total/2
     const bottom=slot>=2&&slot<=4
     for(let i=0;i<Math.max(list.length,target[slot].length);i++){
       if(i>=list.length){set(target[slot][i],hmUI.prop.VISIBLE,false);continue}
-      const c=list[i],index=Math.max(0,DESIGN.chars.indexOf(c.c)),width=DESIGN.rimWidths[index]
+      const c=list[i],index=Math.max(0,DESIGN.chars.indexOf(c.c)),width=advance(c.c)
       const angle=slot*60+(bottom?-1:1)*(cursor+width/2)/212*180/Math.PI,p=polar(212,angle)
       cursor+=width+2.35
       const folder=isAod?'aod':c.color==='value'?'value/'+mainColour:'label'
@@ -175,12 +290,20 @@ WatchFace({
     set(icon,hmUI.prop.MORE,{x:start,y:116,w:76,h:77,src:'weather/'+index+'.png'})
     set(temperature,hmUI.prop.MORE,Object.assign({},temperatureProps,{x:start+80}))
   }
-  // --- Configurable edge complications --------------------------------------
+  // --- Configurable edge complications + Balance Timer countdown -----------
+  let timerZones=[]
   const tides=()=>weatherData&&weatherData.tideData&&weatherData.tideData.data
   function fieldParts(slot){
     const k=selectedFields[slot]
     if(k===0)return [[(WEEK[time.week-1]||'---')+' ','label'],[pad(time.day)+' ','value'],[MONTH[time.month-1]||'---','label']]
-    if(k===1){const c=readWorldClock(world,time.utc);return [['EST. ','label'],[c?pad(c.hour)+':'+pad(c.minute):'--:--','value']]}
+    if(k===1){
+      if(worldTimerOn){
+        const seconds=timerRemaining(readSharedTimer(false))
+        const value=(seconds>=3600?Math.floor(seconds/3600)+':':'')+pad(Math.floor(seconds/60)%60)+':'+pad(seconds%60)
+        return [['TMR ','label'],[value,'value']]
+      }
+      const c=readWorldClock(world,time.utc);return [['EST. ','label'],[c?pad(c.hour)+':'+pad(c.minute):'--:--','value']]
+    }
     if(k===2){const v=distance.current;return [['DIST ','label'],[(typeof v==='number'&&isFinite(v)&&v>=0?(v/1000).toFixed(1):'--')+' KM','value']]}
     if(k===3){const v=battery.current;return [['BATT ','label'],[typeof v==='number'&&isFinite(v)&&v>=0&&v<=100?v+'%':'--%','value']]}
     if(k===4){const v=step.current;return [['STEPS ','label'],[typeof v==='number'&&isFinite(v)&&v>=0?String(Math.floor(v)):'--','value']]}
@@ -193,13 +316,28 @@ WatchFace({
   }
   function paintSlot(slot){ rim(slot,fieldParts(slot)) }
   function paintKind(kind){ selectedFields.forEach((k,i)=>{ if(k===kind) paintSlot(i) }) }
+  function updateTimerZones(){
+    if(!timerZones.length)return
+    timerZones.forEach((zone,i)=>zone.setProperty(hmUI.prop.VISIBLE,active()&&selectedFields[i]===1))
+  }
+  function updateWorldOrTimer(fromFile=false){
+    if(!active()){stopCountdownPoll();return}
+    const state=readSharedTimer(fromFile),seconds=timerRemaining(state)
+    countdownTemplate=seconds>0&&state.durationSeconds>=36000?'00:00:00':seconds>0&&state.durationSeconds>=3600?'0:00:00':'00:00'
+    worldTimerOn=seconds>0
+    paintKind(1)
+    if(worldTimerOn){ if(countdownPoll===null)countdownPoll=timer.createTimer(1000,1000,()=>updateWorldOrTimer(),{}) }
+    else stopCountdownPoll()
+  }
   function updateNormal(){
     if(!active())return
     clock(false)
     updateHeart();updateWeather()
-    for(let i=0;i<6;i++)paintSlot(i)
+    ;[0,2,3,4,5,6,7,8,9,10,11].forEach(paintKind)
+    updateWorldOrTimer(true)
+    updateTimerZones()
   }
-  function stop(){normalListeners.splice(0).forEach(e=>e[0].removeEventListener(e[1],e[2]));listening=false;if(worldReady){try{world.uninit()}catch(_){}worldReady=false}}
+  function stop(){stopCountdownPoll();normalListeners.splice(0).forEach(e=>e[0].removeEventListener(e[1],e[2]));listening=false;if(worldReady){try{world.uninit()}catch(_){}worldReady=false}}
   function start(){
     if(!active()){stop();return}if(listening)return;listening=true
     try{world.init();worldReady=true}catch(_){}
@@ -284,7 +422,16 @@ WatchFace({
   this.cleanup=()=>{stop();if(minute!==undefined)time.removeEventListener(minute,refresh)}
   refresh(true)
   createWidget(hmUI.widget.IMG_CLICK,{x:105,y:78,w:270,h:110,src:'weather-tap.png',type:hmUI.data_type.WEATHER_CURRENT,show_level:N})
-  createWidget(hmUI.widget.WIDGET_DELEGATE,{resume_call:()=>{paused=false;refresh(true)},pause_call:()=>{if(active())saveSnapshot();paused=true;stop()}})
+  // Transparent rim zones: tapping a World time (or TMR) slot opens Balance Timer.
+  timerZones=TIMER_ZONE_BOXES.map(box=>{
+    const zone=createWidget(hmUI.widget.IMG,{x:box[0],y:box[1],w:box[2],h:box[3],src:'timer-tap.png',show_level:N})
+    zone.addEventListener(hmUI.event.CLICK_UP,()=>{if(active())hmApp.startApp({appid:TIMER_APP_ID,url:'page/index',name:'Balance Timer'})})
+    return zone
+  })
+  updateTimerZones()
+  const healthTap=createWidget(hmUI.widget.IMG,{x:170,y:298,w:140,h:76,src:'health-tap.png',show_level:N})
+  healthTap.addEventListener(hmUI.event.CLICK_UP,()=>{if(active())hmApp.startApp({appid:HEALTH_APP_ID,url:'page/index',name:'Health Overview'})})
+  createWidget(hmUI.widget.WIDGET_DELEGATE,{resume_call:()=>{stopCountdownPoll();paused=false;refresh(true)},pause_call:()=>{if(worldTimerOn){worldTimerOn=false;paintKind(1)}if(active())saveSnapshot();paused=true;stop()}})
  },
  onDestroy(){if(this.cleanup)this.cleanup()}
 })

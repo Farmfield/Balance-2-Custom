@@ -7,7 +7,7 @@ const manifest = require('../app.json');
 const catalogue = require('./device-catalogue.cjs');
 
 const COLOURS = 21;
-const expected = ['heart-dot.png', 'aod-ticks.png', 'weather-tap.png', 'icon.png', 'preview.png',
+const expected = ['heart-dot.png', 'aod-ticks.png', 'weather-tap.png', 'timer-tap.png', 'health-tap.png', 'icon.png', 'preview.png',
   'edit/background.png', 'edit/tip.png', 'edit/row-0-11.png', 'edit/row-5-0.png', 'edit/row-9-1.png', 'edit/select-9.png', 'edit/unselect-9.png',
   'layers/base-0.png', `layers/base-${COLOURS - 1}.png`, 'layers/contours-0.png', `layers/contours-${COLOURS - 1}.png`];
 const EDIT_ROWS = [12, 12, 12, 12, 12, 12, COLOURS, COLOURS, 2, 2];

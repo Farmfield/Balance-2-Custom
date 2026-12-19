@@ -5,24 +5,31 @@
     "appName": "Balance 2.1",
     "appType": "watchface",
     "version": {
-      "code": 13,
-      "name": "1.1.0"
+      "name": "1.2.0",
+      "code": 14
     },
     "icon": "icon.png",
     "cover": [
       "preview.png"
     ],
     "vender": "Farmfield",
-    "description": "Topographic six-field watch face with edge complications, height lines, main and accent colours, and Time or Full AOD"
+    "description": "Topographic six-field watch face with configurable edge complications, main and accent colours, Balance Timer countdown, Health Overview shortcut and Time or Full AOD"
   },
   "runtime": {
     "apiVersion": {
-      "minVersion": "1.0.0",
-      "target": "1.0.0",
-      "compatible": "1.0.0"
+      "minVersion": "2.0.0",
+      "target": "2.0.0",
+      "compatible": "2.0.0"
     }
   },
-  "permissions": [],
+  "permissions": [
+    "device:os.local_storage",
+    "data:os.device.info",
+    "data:user.hd.heart_rate",
+    "data:user.hd.step",
+    "data:user.hd.distance",
+    "data:user.hd.calorie"
+  ],
   "targets": {
     "r480": {
       "designWidth": 480,
