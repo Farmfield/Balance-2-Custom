@@ -1,0 +1,9 @@
+{
+  "configVersion": "v3",
+  "app": {"appId":1138581,"appName":"Balance 2.1","appType":"watchface","version":{"code":12,"name":"1.0.11"},"icon":"icon.png","cover":["preview.png"],"vender":"Farmfield","description":"Six-field topographic watchface with Time or Full AOD"},
+  "runtime":{"apiVersion":{"minVersion":"1.0.0","target":"1.0.0","compatible":"1.0.0"}},
+  "permissions":[],
+  "targets":{"active-max":{"designWidth":480,"module":{"watchface":{"path":"watchface/index","main":1,"editable":1,"lockscreen":1}},"platforms":[{"name":"Balance 2","deviceSource":9568512},{"name":"Balance 2","deviceSource":9568513},{"name":"Balance 2","deviceSource":9568515},{"name":"Balance 2","deviceSource":9572608},{"name":"Balance 2","deviceSource":9572609},{"name":"Balance 2","deviceSource":9572611},{"name":"Active Max","deviceSource":10813697},{"name":"Active Max","deviceSource":10813699}]}},
+  "i18n":{"en-US":{"appName":"Balance 2.1"}},
+  "defaultLanguage":"en-US"
+}
