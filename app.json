@@ -2,18 +2,18 @@
   "configVersion": "v3",
   "app": {
     "appId": 1138581,
-    "appName": "Balance 2.1",
+    "appName": "Balance 2 Custom",
     "appType": "watchface",
     "version": {
-      "name": "1.2.0",
-      "code": 14
+      "name": "1.3.0",
+      "code": 15
     },
     "icon": "icon.png",
     "cover": [
       "preview.png"
     ],
     "vender": "Farmfield",
-    "description": "Topographic six-field watch face with configurable edge complications, main and accent colours, Balance Timer countdown, Health Overview shortcut and Time or Full AOD"
+    "description": "Topographic six-field watch face with configurable edge complications, main and accent colours, Face Timer countdown, Health Overview shortcut and Time or Full AOD"
   },
   "runtime": {
     "apiVersion": {
@@ -297,7 +297,7 @@
   },
   "i18n": {
     "en-US": {
-      "appName": "Balance 2.1"
+      "appName": "Balance 2 Custom"
     }
   },
   "defaultLanguage": "en-US"

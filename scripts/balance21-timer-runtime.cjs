@@ -1,6 +1,6 @@
 // Generates watchface/index.js from modern-adapter.txt (API 2.0+ bridge, guarded share-storage
 // timer reader, app launch guards) and baseline-runtime.txt (layered editable renderer with
-// configurable edge complications, Balance Timer countdown and Health Overview shortcut).
+// configurable edge complications, Face Timer countdown and Health Overview shortcut).
 const fs = require('fs'), path = require('path');
 const project = path.resolve(__dirname, '..');
 const adapter = fs.readFileSync(path.join(project, 'modern-adapter.txt'), 'utf8');

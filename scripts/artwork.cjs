@@ -1,4 +1,4 @@
-// Balance 2.1 artwork generator (480 reference resolution).
+// Balance 2 Custom artwork generator (480 reference resolution).
 // Builds the layered artwork used by the runtime settings:
 //   layers/base-<main>.png       panels, ticks, diagonals, graphs, heart label
 //   layers/contours-<accent>.png height lines in each accent colour
@@ -163,7 +163,7 @@ async function writeMisc() {
   await png('weather-tap.png', 270, 110, '');
 }
 
-// Infocal Classic style editor: compact 24 px rows. The six edge slots open full-screen
+// Infocal Z style editor: compact 24 px rows. The six edge slots open full-screen
 // complication lists; colours, height lines and AOD cycle in place.
 const FIELDS = ['Date', 'World time', 'Distance', 'Battery', 'Steps', 'Next sun event', 'Calories', 'Heart rate', 'Temperature', 'Sunrise', 'Sunset', 'Empty'];
 const PREFIX = ['Top', 'Top right', 'Bottom right', 'Bottom', 'Bottom left', 'Top left'];
@@ -192,7 +192,7 @@ async function writeEditor() {
   const dir = path.join(out, 'edit');
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
-  await png('edit/background.png', 480, 480, '<rect width="480" height="480" fill="black"/><text x="240" y="58" text-anchor="middle" font-family="Arial" font-size="26" fill="#f4f6f5">Balance 2.1</text><text x="240" y="432" text-anchor="middle" font-family="Arial" font-size="17" fill="#93a6aa">Tap a row to change</text>');
+  await png('edit/background.png', 480, 480, '<rect width="480" height="480" fill="black"/><text x="240" y="58" text-anchor="middle" font-family="Arial" font-size="26" fill="#f4f6f5">Balance 2 Custom</text><text x="240" y="432" text-anchor="middle" font-family="Arial" font-size="17" fill="#93a6aa">Tap a row to change</text>');
   await png('edit/tip.png', 360, 32, '<rect width="360" height="32" fill="#000000"/>');
   const widths = [];
   for (let r = 0; r < EDIT_ROWS.length; r++) {
@@ -219,7 +219,7 @@ async function main() {
   const meta = { chars, main: MAIN_COLOURS, accent: ACCENT_COLOURS, weatherCrop: { x: 126, y: 80, w: 228, h: 65 }, fields: FIELDS,
     edit: { height: EDIT.height, startY: EDIT.startY, step: EDIT.step, widths: EDIT.widths } };
   fs.writeFileSync(path.join(project, 'source/artwork-options.json'), JSON.stringify(meta, null, 2) + '\n');
-  console.log(`Balance 2.1 artwork generated in assets/r480 (${MAIN_COLOURS.length} main, ${ACCENT_COLOURS.length} accent).`);
+  console.log(`Balance 2 Custom artwork generated in assets/r480 (${MAIN_COLOURS.length} main, ${ACCENT_COLOURS.length} accent).`);
 }
 if (require.main === module) main().catch(error => { console.error(error); process.exitCode = 1; });
 module.exports = { MAIN_COLOURS, ACCENT_COLOURS, STANDARD, panelColour, contourColour };

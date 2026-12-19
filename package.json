@@ -1,8 +1,8 @@
 {
-  "name": "balance-2-1-watchface",
-  "version": "1.2.0",
+  "name": "balance-2-custom-watchface",
+  "version": "1.3.0",
   "private": true,
-  "description": "Balance 2.1 watch face with configurable edge complications, main and accent colours, Balance Timer countdown and Time or Full AOD",
+  "description": "Balance 2 Custom watch face with configurable edge complications, main and accent colours, Face Timer countdown and Time or Full AOD",
   "scripts": {
     "generate": "node scripts/balance21-timer-runtime.cjs",
     "artwork": "node scripts/artwork.cjs && node scripts/build-resolution-assets.cjs",

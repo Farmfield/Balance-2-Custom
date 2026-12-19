@@ -84,8 +84,8 @@ function sandbox({ width = 480, settings = {}, shared = true, installed = [], in
 test('manifest declares the registered identity, API 2.0 runtime and three native-resolution targets', () => {
   assert.equal(manifest.app.appType, 'watchface');
   assert.equal(manifest.app.appId, 1138581);
-  assert.equal(manifest.app.appName, 'Balance 2.1');
-  assert.deepEqual(manifest.app.version, { code: 14, name: '1.2.0' });
+  assert.equal(manifest.app.appName, 'Balance 2 Custom');
+  assert.deepEqual(manifest.app.version, { code: 15, name: '1.3.0' });
   assert.equal(manifest.app.version.name, pkg.version);
   assert.ok(Number(manifest.runtime.apiVersion.minVersion.split('.')[0]) <= 2, 'API 2.0 runtime keeps T-Rex 2 (API 2.1) compatibility');
   for (const permission of ['data:os.device.info', 'data:user.hd.calorie', 'data:user.hd.heart_rate']) assert.ok(manifest.permissions.includes(permission), 'missing permission ' + permission);
@@ -121,7 +121,7 @@ test('committed assets exist for every resolution and option', () => {
 });
 
 test('default slots render with the original layers, weather tap and companion shortcuts', () => {
-  const s = sandbox({ installed: ['Health Overview', 'Balance Timer'] });
+  const s = sandbox({ installed: ['Health Overview', 'Face Timer'] });
   assert.ok(s.widgets.find(w => w.src === 'layers/base-0.png'));
   assert.equal(s.widgets.find(w => w.src === 'layers/contours-0.png').VISIBLE, true);
   assert.equal(s.textOf(0), 'FRI 27 NOV');
@@ -170,9 +170,9 @@ test('each edge slot can show any complication or be left empty', () => {
   assert.equal(s.textOf(2), 'DIST 6.4 KM');
 });
 
-test('Balance Timer countdown and timer tap follow any World time slot', () => {
+test('Face Timer countdown and timer tap follow any World time slot', () => {
   const settings = {};
-  const s = sandbox({ settings, installed: ['Balance Timer'] });
+  const s = sandbox({ settings, installed: ['Face Timer'] });
   // slot0 -> World time (1), slot1 -> Empty (11)
   settings[201] = 100100 + 1; settings[202] = 100100 + 100 + 11;
   s.delegate.resume_call();
@@ -194,8 +194,8 @@ test('Balance Timer countdown and timer tap follow any World time slot', () => {
   assert.equal(s.tick, null, 'interval cleared when countdown ends');
 });
 
-test('active Balance Timer countdown ticks each second and legacy firmware falls back to world time', () => {
-  const s = sandbox({ installed: ['Balance Timer'] });
+test('active Face Timer countdown ticks each second and legacy firmware falls back to world time', () => {
+  const s = sandbox({ installed: ['Face Timer'] });
   s.setTimerState(JSON.stringify({ version: 1, state: 'running', durationSeconds: 300, endMs: 100000 + 65000, token: 'abc' }));
   s.delegate.resume_call();
   assert.equal(s.textOf(1), 'TMR 01:05');

@@ -1,14 +1,14 @@
-# Balance 2.1
+# Balance 2 Custom
 
-Version **1.2.0**, app ID **1138581**. Original blue topographic Balance 2.1 watch face for round-screen Amazfit watches: 480×480 (Balance 2 family, Balance 3, Balance, Active Max, Cheetah Pro, T-Rex 3 family and others), 466×466 (Active 3 Premium, Cheetah 2 Pro, T-Rex 3 Pro 44 mm, T-Rex Dual Solar) and 454×454 (T-Rex 2, Cheetah Round, T-Rex Ultra). Each target ships native-resolution artwork under `assets/r480`, `assets/r466` and `assets/r454`; widget geometry is written in a 480-pixel reference space and scaled at runtime from the device width.
+Version **1.3.0**, app ID **1138581**. Original blue topographic Balance 2 Custom watch face for round-screen Amazfit watches: 480×480 (Balance 2 family, Balance 3, Balance, Active Max, Cheetah Pro, T-Rex 3 family and others), 466×466 (Active 3 Premium, Cheetah 2 Pro, T-Rex 3 Pro 44 mm, T-Rex Dual Solar) and 454×454 (T-Rex 2, Cheetah Round, T-Rex Ultra). Each target ships native-resolution artwork under `assets/r480`, `assets/r466` and `assets/r454`; widget geometry is written in a 480-pixel reference space and scaled at runtime from the device width.
 
 ## Face and editor settings
 
-Layered artwork keeps the original Balance 2.1 look as the default: pure black backdrop, topographic contours, blue-grey curved edge panels, height lines, diagonals, ticks, graphs, dashed weather/heart arcs, native weather frames, battery and heart-rate indicators.
+Layered artwork keeps the original Balance 2 Custom look as the default: pure black backdrop, topographic contours, blue-grey curved edge panels, height lines, diagonals, ticks, graphs, dashed weather/heart arcs, native weather frames, battery and heart-rate indicators.
 
-Long-press the face and open the pencil/edit screen. The compact 24px Infocal-Classic-style editor has 10 rows:
+Long-press the face and open the pencil/edit screen. The compact 24px Infocal Z style editor has 10 rows:
 
-- **Top, Top right, Bottom right, Bottom, Bottom left, Top left** — six independent edge complication slots. Each opens a native full-screen list with the 12 Infocal Classic fields: Date, World time, Distance, Battery, Steps, Next sun event, Calories, Heart rate, Temperature, Sunrise, Sunset, Empty. Defaults are the original face: Date, World time, Distance, Battery, Steps, Next sun event.
+- **Top, Top right, Bottom right, Bottom, Bottom left, Top left** — six independent edge complication slots. Each opens a native full-screen list with the 12 Infocal Z fields: Date, World time, Distance, Battery, Steps, Next sun event, Calories, Heart rate, Temperature, Sunrise, Sunset, Empty. Defaults are the original face: Date, World time, Distance, Battery, Steps, Next sun event.
 - **Main** — 21 colours. Index 0 is the original blue; recolours the edge panels (derived dark shade), ticks, diagonals, graphs, heart label and rim values through pre-generated layers (`layers/base-{main}.png`, `rim/value/{main}/*`).
 - **Accent** — 21 colours (original teal first). Recolours the height-line contours (`layers/contours-{accent}.png`).
 - **Height lines** — Off / On (On by default) shows or hides the contour layer.
@@ -16,9 +16,9 @@ Long-press the face and open the pencil/edit screen. The compact 24px Infocal-Cl
 
 Edge fields render with a white label and a main-colour value, e.g. `FRI 27 NOV`, `EST. 04:09`, `DIST 6.4 KM`, `BATT 78%`, `STEPS 8496`, `SET 15:42`, `CAL 1234`, `HR 56`, `TEMP 21C`, `RISE 07:12`.
 
-## Balance Timer, Health Overview and Weather
+## Face Timer, Health Overview and Weather
 
-Companion apps: **Balance Timer**, app ID **1139772**, and **Health Overview**, app ID **1139582**. Any edge slot set to **World time** shows the first world clock normally (`EST.` label with the New York/Washington DST-aware fallback) and switches to a curved `TMR MM:SS` / `TMR H:MM:SS` countdown while Balance Timer runs. Tapping that slot opens Balance Timer when installed. Tapping the heart-rate area opens Health Overview when installed. Launches are checked with `getAppIdByName`, so nothing happens if the companion app is absent. Tapping the weather area opens the watch's built-in Weather app.
+Companion apps: **Face Timer**, app ID **1139772**, and **Health Overview**, app ID **1139582**. Any edge slot set to **World time** shows the first world clock normally (`EST.` label with the New York/Washington DST-aware fallback) and switches to a curved `TMR MM:SS` / `TMR H:MM:SS` countdown while Face Timer runs. Tapping that slot opens Face Timer when installed. Tapping the heart-rate area opens Health Overview when installed. Launches are checked with `getAppIdByName`, so nothing happens if the companion app is absent. Tapping the weather area opens the watch's built-in Weather app.
 
 ## Runtime notes
 
@@ -41,6 +41,6 @@ npm run preview
 
 ## History
 
-- 1.0.1–1.0.11: original Balance 2.1 work (brightness and contour tuning, edge font enlargement, HR scale 50/130, pure white hours / grey minutes, restored dot ticks, matching Classic contour artwork, AOD Time/Full option).
+- 1.0.1–1.0.11: original Balance 2 Custom work (brightness and contour tuning, edge font enlargement, HR scale 50/130, pure white hours / grey minutes, restored dot ticks, matching Classic contour artwork, AOD Time/Full option).
 - 1.1.0: configurable six-slot edge complications with native field lists, Main/Accent colour variants, Height lines setting, three native resolutions (480/466/454) and compact 10-row editor. The default settings reproduce the original colour and layout.
-- **1.2.0**: modern API 2.0 runtime bridge; Balance Timer countdown in any World time slot with a tap zone opening Balance Timer; heart-rate area opens Health Overview; guarded share-storage and installed-app checks keep older firmware working (world clock only).
+- **1.2.0**: modern API 2.0 runtime bridge; Face Timer countdown in any World time slot with a tap zone opening Face Timer; heart-rate area opens Health Overview; guarded share-storage and installed-app checks keep older firmware working (world clock only).
